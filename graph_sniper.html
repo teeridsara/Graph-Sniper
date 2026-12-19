@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ยิงกราฟให้ตรงเป้า (Graph Sniper) - คณิตศาสตร์ ม.1</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Kanit & Chakra Petch for modern Thai Sci-Fi look -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-dark: #060d1a;
+      --bg-panel: #0c172a;
+      --accent-cyan: #22d3ee;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --grid-line: rgba(34, 211, 238, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Kanit', sans-serif;
+      background-color: var(--bg-dark);
+      color: #f1f5f9;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.15) 0%, transparent 50%),
+        linear-gradient(to right, rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    .font-tech {
+      font-family: 'Chakra Petch', 'Kanit', sans-serif;
+    }
+
+    /* Glass panel styling */
+    .glass-panel {
+      background: rgba(12, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(34, 211, 238, 0.22);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* Level cards hover effect */
+    .level-card {
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .level-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(34, 211, 238, 0.7);
+      box-shadow: 0 12px 28px rgba(34, 211, 238, 0.2);
+    }
+    .level-card:active {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    /* Fire button styling */
+    .btn-fire {
+      background: linear-gradient(135deg, #f43f5e 0%, #e11d48 50%, #be123c 100%);
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: all 0.15s ease;
+    }
+    .btn-fire:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+    .btn-fire:active {
+      transform: scale(0.95);
+    }
+
+    /* Radar scan animation on start screen */
+    @keyframes radarSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .radar-sweep {
+      background: conic-gradient(from 0deg, transparent 0deg, rgba(34, 211, 238, 0.02) 260deg, rgba(34, 211, 238, 0.35) 360deg);
+      animation: radarSpin 5s linear infinite;
+    }
+
+    /* Pulse ring */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+      50% { box-shadow: 0 0 24px rgba(34, 211, 238, 0.7); }
+    }
+    .combo-active {
+      animation: pulseGlow 1.2s ease-in-out infinite;
+    }
+
+    /* Remove number input spinners */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Screen shake on hit/miss */
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 2px); }
+      40% { transform: translate(4px, -2px); }
+      60% { transform: translate(-3px, -1px); }
+      80% { transform: translate(3px, 1px); }
+    }
+    .shake {
+      animation: shake 0.3s ease;
+    }
+  </style>
+</head>
+<body class="flex flex-col justify-between">
+
+  <!-- ==================== 1. START SCREEN ==================== -->
+  <div id="start-screen" class="flex flex-col items-center justify-center min-h-screen px-4 py-8 relative overflow-hidden">
+    <!-- Subtle decorative radar circle -->
+    <div class="pointer-events-none absolute w-[520px] h-[520px] sm:w-[680px] sm:h-[680px] rounded-full border border-cyan-500/10 flex items-center justify-center">
+      <div class="w-[70%] h-[70%] rounded-full border border-cyan-500/10 flex items-center justify-center">
+        <div class="w-[50%] h-[50%] rounded-full border border-cyan-500/10"></div>
+      </div>
+      <div class="radar-sweep absolute inset-0 rounded-full opacity-50"></div>
+    </div>
+
+    <div class="relative z-10 w-full max-w-4xl flex flex-col items-center text-center">
+      <!-- Top Sound Toggle -->
+      <div class="w-full flex justify-end mb-2">
+        <button id="sound-toggle-start" onclick="toggleSound()" class="glass-panel px-4 py-2 rounded-full text-sm text-cyan-300 hover:text-white flex items-center gap-2 transition cursor-pointer">
+          <span class="sound-icon">🔊</span>
+          <span class="sound-label">เปิดเสียง</span>
+        </button>
+      </div>
+
+      <!-- Badge -->
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 text-xs sm:text-sm font-medium mb-4 tracking-wide">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+        คณิตศาสตร์พื้นฐาน ม.1 • บทที่ 3 กราฟและความสัมพันธ์เชิงเส้น
+      </div>
+
+      <!-- Title -->
+      <h1 class="text-4xl sm:text-6xl font-bold tracking-tight text-white mb-2 drop-shadow-[0_0_20px_rgba(34,211,238,0.45)]">
+        ยิงกราฟให้ตรงเป้า
+      </h1>
+      <p class="font-tech text-xl sm:text-2xl font-semibold text-cyan-400 tracking-widest uppercase mb-3">
+        GRAPH SNIPER
+      </p>
+      <p class="text-slate-300 text-sm sm:text-base max-w-xl mb-8 leading-relaxed">
+        เล็งพิกัด $(x, y)$ ให้แม่นยำ อ่านกราฟสถานการณ์จริง คำนวณแนวโน้ม และแทนค่าสมการเชิงเส้นเพื่อยิงทำลายเป้าให้ได้คะแนนสูงสุด!
+      </p>
+
+      <!-- Level Selection Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 w-full">
+        <!-- Level 1 -->
+        <button onclick="startGame(1)" class="level-card glass-panel rounded-2xl p-6 text-left flex flex-col justify-between cursor-pointer group">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="font-tech text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                STAGE 01
+              </span>
+              <span class="text-2xl">🎯</span>
+            </div>
+            <h2 class="text-xl font-bold text-white group-hover:text-cyan-300 transition mb-2">
+              สไนเปอร์อ่านกราฟ
+            </h2>
+            <p class="text-slate-400 text-sm leading-relaxed mb-4">
+              ฝึกอ่านค่า x และ y จากเส้นกราฟสถานการณ์จริง เช่น ระยะทาง-เวลา, ค่าชานมไข่มุก, และค่าบริการต่างๆ
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-3 border-t border-slate-700/60 text-xs text-slate-300">
+            <span>จำนวน 6 ข้อ</span>
+            <span class="text-emerald-400 font-semibold">เริ่มภารกิจ →</span>
+          </div>
+        </button>
+
+        <!-- Level 2 -->
+        <button onclick="startGame(2)" class="level-card glass-panel rounded-2xl p-6 text-left flex flex-col justify-between cursor-pointer group">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="font-tech text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                STAGE 02
+              </span>
+              <span class="text-2xl">⚡</span>
+            </div>
+            <h2 class="text-xl font-bold text-white group-hover:text-cyan-300 transition mb-2">
+              ทำนายจุดนอกกรอบ
+            </h2>
+            <p class="text-slate-400 text-sm leading-relaxed mb-4">
+              กราฟแสดงเส้นแค่บางช่วง สังเกตอัตราการเพิ่ม เช่น ค่าชาร์จไฟรถ EV ในนาทวี เพื่อคำนวณพิกัดเป้าที่อยู่นอกเส้น
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-3 border-t border-slate-700/60 text-xs text-slate-300">
+            <span>จำนวน 6 ข้อ</span>
+            <span class="text-amber-400 font-semibold">เริ่มภารกิจ →</span>
+          </div>
+        </button>
+
+        <!-- Level 3 -->
+        <button onclick="startGame(3)" class="level-card glass-panel rounded-2xl p-6 text-left flex flex-col justify-between cursor-pointer group border-rose-500/30">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="font-tech text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-400/30">
+                BOSS STAGE
+              </span>
+              <span class="text-2xl">🔥</span>
+            </div>
+            <h2 class="text-xl font-bold text-white group-hover:text-rose-300 transition mb-2">
+              ตั้งสมการยิงรัว
+            </h2>
+            <p class="text-slate-400 text-sm leading-relaxed mb-4">
+              โจทย์ให้สมการเชิงเส้น เช่น y = 2x + 1 พร้อมค่า x แทนค่าหา y เพื่อยิงเป้าเก็บแต้มให้ได้มากที่สุดใน 60 วินาที!
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-3 border-t border-slate-700/60 text-xs text-slate-300">
+            <span>จับเวลา 60 วินาที</span>
+            <span class="text-rose-400 font-semibold">เริ่มภารกิจ →</span>
+          </div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 2. GAME SCREEN ==================== -->
+  <div id="game-screen" class="hidden flex-col h-screen h-[100dvh] w-full max-w-6xl mx-auto px-2 sm:px-4 py-2 sm:py-3 gap-2 sm:gap-3">
+
+    <!-- Top Status Bar -->
+    <header class="glass-panel rounded-2xl px-3 py-2 sm:px-5 sm:py-2.5 flex items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="goToMenu()" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 text-slate-200 text-xs sm:text-sm font-medium transition cursor-pointer">
+          ← เมนู
+        </button>
+        <div class="hidden sm:flex flex-col">
+          <span id="stage-badge" class="font-tech text-[11px] font-bold text-cyan-400 tracking-wider uppercase">STAGE 01</span>
+          <span id="stage-title" class="text-sm font-semibold text-white leading-tight">สไนเปอร์อ่านกราฟ</span>
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="flex items-center gap-2 sm:gap-4">
+        <!-- Combo Badge -->
+        <div id="combo-box" class="flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs sm:text-sm">
+          <span class="text-amber-400">⚡</span>
+          <span id="combo-text" class="font-tech font-bold text-slate-300">x1</span>
+        </div>
+
+        <!-- Score -->
+        <div class="flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs sm:text-sm">
+          <span class="text-slate-300 hidden sm:inline">คะแนน</span>
+          <span id="score-text" class="font-tech font-bold text-cyan-300 text-sm sm:text-base">0</span>
+        </div>
+
+        <!-- Timer -->
+        <div id="timer-box" class="flex items-center gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs sm:text-sm">
+          <span>⏱️</span>
+          <span id="timer-text" class="font-tech font-bold text-white text-sm sm:text-base">--</span>
+        </div>
+
+        <!-- Sound Toggle -->
+        <button onclick="toggleSound()" class="p-1.5 sm:p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 text-cyan-300 transition cursor-pointer" title="เปิด/ปิดเสียง">
+          <span class="sound-icon text-sm sm:text-base">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Graph Area (~70% height) -->
+    <main id="canvas-wrapper" class="glass-panel rounded-2xl relative flex-1 min-h-0 w-full overflow-hidden flex items-center justify-center">
+      <!-- Top-left Question Progress / Equation Overlay -->
+      <div class="absolute top-2.5 left-3 z-10 pointer-events-none flex flex-col gap-1">
+        <span id="question-counter" class="inline-block w-fit font-tech text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-900/85 border border-cyan-500/30 text-cyan-300">
+          ข้อ 1 / 6
+        </span>
+        <div id="equation-pill" class="hidden font-tech text-lg sm:text-2xl font-bold px-3.5 py-1.5 rounded-xl bg-rose-950/85 border border-rose-400/50 text-rose-200 shadow-lg">
+          y = 2x + 1
+        </div>
+      </div>
+
+      <!-- Feedback Toast Overlay -->
+      <div id="feedback-overlay" class="pointer-events-none absolute top-3 right-3 z-20 hidden px-4 py-2 rounded-xl font-bold text-sm sm:text-base shadow-xl border transition-all">
+      </div>
+
+      <!-- Main Coordinate Plane Canvas -->
+      <canvas id="graph-canvas" class="w-full h-full block"></canvas>
+    </main>
+
+    <!-- Bottom Firing Control Bar -->
+    <footer class="glass-panel rounded-2xl px-3 py-3 sm:px-5 sm:py-3.5 shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <!-- Question Text -->
+      <div class="w-full sm:flex-1 text-center sm:text-left">
+        <div id="scenario-tag" class="text-[11px] sm:text-xs font-medium text-cyan-400 mb-0.5">
+          สถานการณ์จริง
+        </div>
+        <div id="question-text" class="text-sm sm:text-lg font-medium text-white leading-snug">
+          กำลังโหลดภารกิจ...
+        </div>
+      </div>
+
+      <!-- Input & Fire Button -->
+      <div class="flex items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto">
+        <div class="flex items-center bg-slate-950/90 border-2 border-cyan-500/40 focus-within:border-cyan-400 rounded-xl px-3 py-1.5 sm:py-2 transition">
+          <span id="input-prefix" class="font-tech font-bold text-cyan-400 text-base sm:text-xl mr-2">y =</span>
+          <input
+            id="answer-input"
+            type="number"
+            inputmode="decimal"
+            step="any"
+            placeholder="?"
+            autocomplete="off"
+            class="font-tech w-20 sm:w-24 bg-transparent text-white text-center text-lg sm:text-2xl font-bold focus:outline-none"
+          />
+          <span id="input-unit" class="text-slate-400 text-xs sm:text-sm ml-1.5 whitespace-nowrap"></span>
+        </div>
+
+        <button id="fire-btn" onclick="handleFire()" class="btn-fire text-white font-bold text-sm sm:text-lg px-5 sm:px-7 py-2.5 sm:py-3 rounded-xl cursor-pointer flex items-center gap-2 shrink-0 tracking-wide">
+          <span>ยิง!</span>
+          <span class="font-tech text-xs sm:text-sm opacity-90">(FIRE)</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== 3. RESULT SCREEN ==================== -->
+  <div id="result-screen" class="hidden flex-col items-center justify-center min-h-screen px-4 py-8">
+    <div class="glass-panel rounded-3xl p-6 sm:p-10 w-full max-w-lg text-center relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-cyan-400 via-emerald-400 to-rose-400"></div>
+
+      <div class="text-5xl mb-3" id="result-emoji">🏆</div>
+      <h2 class="text-3xl sm:text-4xl font-bold text-white mb-1">จบภารกิจ!</h2>
+      <p id="result-stage-name" class="text-cyan-400 font-medium text-sm sm:text-base mb-6">ด่าน 1: สไนเปอร์อ่านกราฟ</p>
+
+      <!-- Stats Grid -->
+      <div class="grid grid-cols-3 gap-3 mb-7">
+        <div class="bg-slate-900/70 border border-slate-700/60 rounded-2xl p-3 sm:p-4">
+          <div class="text-[11px] sm:text-xs text-slate-400 mb-1">คะแนนรวม</div>
+          <div id="res-score" class="font-tech text-2xl sm:text-3xl font-bold text-cyan-300">0</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-700/60 rounded-2xl p-3 sm:p-4">
+          <div class="text-[11px] sm:text-xs text-slate-400 mb-1">ยิงโดนเป้า</div>
+          <div id="res-hits" class="font-tech text-2xl sm:text-3xl font-bold text-emerald-400">0</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-700/60 rounded-2xl p-3 sm:p-4">
+          <div class="text-[11px] sm:text-xs text-slate-400 mb-1">คอมโบสูงสุด</div>
+          <div id="res-combo" class="font-tech text-2xl sm:text-3xl font-bold text-amber-400">0</div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="replayStage()" class="flex-1 py-3 px-5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-base transition cursor-pointer shadow-lg shadow-cyan-500/25">
+          เล่นด่านนี้อีกครั้ง
+        </button>
+        <button onclick="goToMenu()" class="flex-1 py-3 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-white font-semibold text-base transition cursor-pointer">
+          กลับหน้าเลือกด่าน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GAME SCRIPT ==================== -->
+  <script>
+    // ---------- AUDIO ENGINE (Web Audio API) ----------
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.querySelectorAll('.sound-icon').forEach(el => {
+        el.textContent = soundEnabled ? '🔊' : '🔇';
+      });
+      document.querySelectorAll('.sound-label').forEach(el => {
+        el.textContent = soundEnabled ? 'เปิดเสียง' : 'ปิดเสียง';
+      });
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'fire') {
+        // Laser pew
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      } else if (type === 'hit') {
+        // Bright double chime
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.08); // E5
+        osc.frequency.setValueAtTime(783.99, now + 0.16); // G5
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (type === 'miss') {
+        // Low buzz
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.22);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      }
+    }
+
+    // ---------- QUESTION BANKS ----------
+    const stage1Questions = [
+      {
+        scenario: 'การเดินทางด้วยจักรยาน',
+        xLabel: 'เวลา (นาที)', yLabel: 'ระยะทาง (กม.)',
+        xMax: 50, xStep: 10, yMax: 15, yStep: 3,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 50, y: 15 },
+        target: { x: 20, y: 6 }, askAxis: 'y', unit: 'กม.',
+        prompt: 'ถ้าปั่นจักรยานไป 20 นาที จะได้ระยะทางกี่กิโลเมตร?'
+      },
+      {
+        scenario: 'ร้านชานมไข่มุกหน้าโรงเรียน',
+        xLabel: 'จำนวน (แก้ว)', yLabel: 'ราคา (บาท)',
+        xMax: 6, xStep: 1, yMax: 150, yStep: 25,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 6, y: 150 },
+        target: { x: 4, y: 100 }, askAxis: 'y', unit: 'บาท',
+        prompt: 'ซื้อชานมไข่มุก 4 แก้ว ต้องจ่ายเงินทั้งหมดกี่บาท?'
+      },
+      {
+        scenario: 'ค่าโดยสารรถรับจ้าง',
+        xLabel: 'ระยะทาง (กม.)', yLabel: 'ค่าบริการ (บาท)',
+        xMax: 6, xStep: 1, yMax: 80, yStep: 10,
+        lineStart: { x: 0, y: 20 }, lineEnd: { x: 6, y: 80 },
+        target: { x: 5, y: 70 }, askAxis: 'y', unit: 'บาท',
+        prompt: 'จากกราฟ ถ้านั่งรถเป็นระยะทาง 5 กิโลเมตร ค่าบริการกี่บาท?'
+      },
+      {
+        scenario: 'ร้านชานมไข่มุก (อ่านย้อนกลับ)',
+        xLabel: 'จำนวน (แก้ว)', yLabel: 'ราคา (บาท)',
+        xMax: 6, xStep: 1, yMax: 180, yStep: 30,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 6, y: 180 },
+        target: { x: 4, y: 120 }, askAxis: 'x', unit: 'แก้ว',
+        prompt: 'ถ้าจ่ายเงินไป 120 บาท จะได้ชานมไข่มุกกี่แก้ว?'
+      },
+      {
+        scenario: 'การเติมน้ำใส่ถัง',
+        xLabel: 'เวลา (นาที)', yLabel: 'ปริมาตรน้ำ (ลิตร)',
+        xMax: 10, xStep: 2, yMax: 50, yStep: 10,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 10, y: 50 },
+        target: { x: 6, y: 30 }, askAxis: 'y', unit: 'ลิตร',
+        prompt: 'เปิดน้ำทิ้งไว้ 6 นาที จะมีน้ำในถังกี่ลิตร?'
+      },
+      {
+        scenario: 'ค่าส่งพัสดุในอำเภอนาทวี',
+        xLabel: 'น้ำหนัก (กก.)', yLabel: 'ค่าส่ง (บาท)',
+        xMax: 5, xStep: 1, yMax: 120, yStep: 20,
+        lineStart: { x: 0, y: 20 }, lineEnd: { x: 5, y: 120 },
+        target: { x: 3, y: 80 }, askAxis: 'x', unit: 'กก.',
+        prompt: 'ถ้าเสียค่าส่ง 80 บาท พัสดุมีน้ำหนักกี่กิโลกรัม?'
+      }
+    ];
+
+    const stage2Questions = [
+      {
+        scenario: 'สถานีชาร์จไฟรถ EV ในนาทวี',
+        xLabel: 'เวลา (ชั่วโมง)', yLabel: 'ค่าไฟ (บาท)',
+        xMax: 6, xStep: 1, yMax: 180, yStep: 30,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 3, y: 90 },
+        target: { x: 5, y: 150 }, askAxis: 'y', unit: 'บาท',
+        prompt: 'ดูแนวโน้ม 3 ชม. แรก ถ้าชาร์จไฟนาน 5 ชั่วโมง จะเสียเงินกี่บาท?'
+      },
+      {
+        scenario: 'ค่าเช่ารถจักรยานยนต์ (มีค่ามัดจำ)',
+        xLabel: 'เวลา (ชั่วโมง)', yLabel: 'ค่าเช่า (บาท)',
+        xMax: 6, xStep: 1, yMax: 200, yStep: 20,
+        lineStart: { x: 0, y: 40 }, lineEnd: { x: 3, y: 100 },
+        target: { x: 5, y: 140 }, askAxis: 'y', unit: 'บาท',
+        prompt: 'สังเกตอัตราการเพิ่ม ถ้าเช่ารถ 5 ชั่วโมง ต้องจ่ายกี่บาท?'
+      },
+      {
+        scenario: 'การออมเงินวันละเท่าๆ กัน',
+        xLabel: 'จำนวน (วัน)', yLabel: 'เงินออม (บาท)',
+        xMax: 8, xStep: 1, yMax: 160, yStep: 20,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 4, y: 80 },
+        target: { x: 7, y: 140 }, askAxis: 'y', unit: 'บาท',
+        prompt: 'ออมเงินต่อเนื่องด้วยอัตราเดิม วันที่ 7 จะมีเงินกี่บาท?'
+      },
+      {
+        scenario: 'บริการล้างรถ (เริ่มต้น + ตามชั่วโมง)',
+        xLabel: 'จำนวน (คัน)', yLabel: 'รายได้ (บาท)',
+        xMax: 6, xStep: 1, yMax: 300, yStep: 50,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 3, y: 150 },
+        target: { x: 6, y: 300 }, askAxis: 'y', unit: 'บาท',
+        prompt: 'ถ้าล้างรถได้ 6 คัน ร้านจะมีรายได้ทั้งหมดกี่บาท?'
+      },
+      {
+        scenario: 'ค่าไฟรถ EV (ทำนายเวลา)',
+        xLabel: 'เวลา (ชั่วโมง)', yLabel: 'ค่าไฟ (บาท)',
+        xMax: 6, xStep: 1, yMax: 150, yStep: 25,
+        lineStart: { x: 0, y: 0 }, lineEnd: { x: 2, y: 50 },
+        target: { x: 5, y: 125 }, askAxis: 'x', unit: 'ชม.',
+        prompt: 'หากจ่ายค่าชาร์จไป 125 บาท แสดงว่าชาร์จไปกี่ชั่วโมง?'
+      },
+      {
+        scenario: 'ค่าเช่ารถจักรยานยนต์ (ทำนายชั่วโมง)',
+        xLabel: 'เวลา (ชั่วโมง)', yLabel: 'ค่าเช่า (บาท)',
+        xMax: 6, xStep: 1, yMax: 210, yStep: 30,
+        lineStart: { x: 0, y: 30 }, lineEnd: { x: 2, y: 90 },
+        target: { x: 5, y: 180 }, askAxis: 'x', unit: 'ชม.',
+        prompt: 'ถ้ามีงบ 180 บาท จะสามารถเช่ารถได้นานกี่ชั่วโมง?'
+      }
+    ];
+
+    function generateBossQuestion() {
+      const patterns = [
+        { m: 2, c: 1, text: 'y = 2x + 1' },
+        { m: 1, c: 3, text: 'y = x + 3' },
+        { m: 2, c: 0, text: 'y = 2x' },
+        { m: 3, c: -1, text: 'y = 3x - 1' },
+        { m: 2, c: 2, text: 'y = 2x + 2' },
+        { m: 1, c: 4, text: 'y = x + 4' },
+        { m: 3, c: 1, text: 'y = 3x + 1' }
+      ];
+      const p = patterns[Math.floor(Math.random() * patterns.length)];
+      const x = Math.floor(Math.random() * 5) + 1; // 1 to 5
+      const y = p.m * x + p.c;
+      return {
+        scenario: 'BOSS STAGE: แทนค่าสมการเชิงเส้น',
+        equation: p.text,
+        xLabel: 'แกน x', yLabel: 'แกน y',
+        xMax: 6, xStep: 1, yMax: 18, yStep: 2,
+        lineStart: null, lineEnd: null,
+        target: { x, y }, askAxis: 'y', unit: '',
+        prompt: `เมื่อ x = ${x} ค่า y เท่ากับเท่าไร?`
+      };
+    }
+
+    // ---------- GAME STATE ----------
+    let currentStage = 1;
+    let questions = [];
+    let qIndex = 0;
+    let currentQ = null;
+    let score = 0;
+    let hits = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let timeLeft = 0;
+    let timerInterval = null;
+    let isTransitioning = false;
+
+    // Visual effects state
+    let laserEffect = null; // { tx, ty, color, startTime, isHit }
+    let ripples = [];       // [{ x, y, startTime, color }]
+    let floatingTexts = []; // [{ x, y, text, color, startTime }]
+
+    // Canvas references
+    const canvas = document.getElementById('graph-canvas');
+    const ctx = canvas.getContext('2d');
+    let canvasW = 800, canvasH = 500;
+    let pad = { top: 44, right: 38, bottom: 52, left: 60 };
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (!wrapper) return;
+      const rect = wrapper.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvasW = Math.max(300, rect.width);
+      canvasH = Math.max(240, rect.height);
+      canvas.width = canvasW * dpr;
+      canvas.height = canvasH * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Adjust padding for small screens
+      if (canvasW < 500) {
+        pad = { top: 42, right: 24, bottom: 44, left: 48 };
+      } else {
+        pad = { top: 46, right: 42, bottom: 52, left: 64 };
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+    });
+
+    // Coordinate conversion helpers
+    function toCanvasX(x) {
+      if (!currentQ) return 0;
+      const plotW = canvasW - pad.left - pad.right;
+      return pad.left + (x / currentQ.xMax) * plotW;
+    }
+
+    function toCanvasY(y) {
+      if (!currentQ) return 0;
+      const plotH = canvasH - pad.top - pad.bottom;
+      return pad.top + plotH - (y / currentQ.yMax) * plotH;
+    }
+
+    // ---------- SCREEN NAVIGATION ----------
+    function showScreen(id) {
+      ['start-screen', 'game-screen', 'result-screen'].forEach(s => {
+        const el = document.getElementById(s);
+        if (s === id) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+    }
+
+    function goToMenu() {
+      clearInterval(timerInterval);
+      showScreen('start-screen');
+    }
+
+    function replayStage() {
+      startGame(currentStage);
+    }
+
+    // ---------- START GAME ----------
+    function startGame(stage) {
+      initAudio();
+      currentStage = stage;
+      score = 0;
+      hits = 0;
+      streak = 0;
+      maxStreak = 0;
+      qIndex = 0;
+      isTransitioning = false;
+      laserEffect = null;
+      ripples = [];
+      floatingTexts = [];
+      clearInterval(timerInterval);
+
+      const stageBadge = document.getElementById('stage-badge');
+      const stageTitle = document.getElementById('stage-title');
+      const timerBox = document.getElementById('timer-box');
+
+      if (stage === 1) {
+        stageBadge.textContent = 'STAGE 01';
+        stageTitle.textContent = 'สไนเปอร์อ่านกราฟ';
+        questions = [...stage1Questions];
+        timerBox.classList.add('opacity-50');
+        document.getElementById('timer-text').textContent = '∞';
+      } else if (stage === 2) {
+        stageBadge.textContent = 'STAGE 02';
+        stageTitle.textContent = 'ทำนายจุดนอกกรอบ';
+        questions = [...stage2Questions];
+        timerBox.classList.add('opacity-50');
+        document.getElementById('timer-text').textContent = '∞';
+      } else {
+        stageBadge.textContent = 'BOSS STAGE';
+        stageTitle.textContent = 'ตั้งสมการยิงรัว';
+        questions = [];
+        timeLeft = 60;
+        timerBox.classList.remove('opacity-50');
+        document.getElementById('timer-text').textContent = `${timeLeft}s`;
+        timerInterval = setInterval(() => {
+          timeLeft--;
+          document.getElementById('timer-text').textContent = `${timeLeft}s`;
+          if (timeLeft <= 10) {
+            document.getElementById('timer-text').classList.add('text-rose-400');
+          } else {
+            document.getElementById('timer-text').classList.remove('text-rose-400');
+          }
+          if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            endGame();
+          }
+        }, 1000);
+      }
+
+      updateHUD();
+      showScreen('game-screen');
+      resizeCanvas();
+      loadNextQuestion();
+    }
+
+    function updateHUD() {
+      document.getElementById('score-text').textContent = score;
+      const mult = streak >= 3 ? 2 : 1;
+      const comboText = document.getElementById('combo-text');
+      const comboBox = document.getElementById('combo-box');
+      comboText.textContent = `x${mult}` + (streak > 0 ? ` (${streak})` : '');
+      if (streak >= 3) {
+        comboBox.classList.add('combo-active', 'border-amber-400', 'bg-amber-500/20');
+        comboText.classList.remove('text-slate-300');
+        comboText.classList.add('text-amber-300');
+      } else {
+        comboBox.classList.remove('combo-active', 'border-amber-400', 'bg-amber-500/20');
+        comboText.classList.add('text-slate-300');
+        comboText.classList.remove('text-amber-300');
+      }
+    }
+
+    function loadNextQuestion() {
+      laserEffect = null;
+      isTransitioning = false;
+      hideFeedback();
+
+      const eqPill = document.getElementById('equation-pill');
+      if (currentStage === 3) {
+        currentQ = generateBossQuestion();
+        document.getElementById('question-counter').textContent = `ยิงโดนแล้ว ${hits} เป้า`;
+        eqPill.textContent = currentQ.equation;
+        eqPill.classList.remove('hidden');
+      } else {
+        if (qIndex >= questions.length) {
+          endGame();
+          return;
+        }
+        currentQ = questions[qIndex];
+        document.getElementById('question-counter').textContent = `ข้อ ${qIndex + 1} / ${questions.length}`;
+        eqPill.classList.add('hidden');
+      }
+
+      document.getElementById('scenario-tag').textContent = currentQ.scenario;
+      document.getElementById('question-text').textContent = currentQ.prompt;
+      document.getElementById('input-prefix').textContent = `${currentQ.askAxis} =`;
+      document.getElementById('input-unit').textContent = currentQ.unit;
+
+      const input = document.getElementById('answer-input');
+      input.value = '';
+      setTimeout(() => input.focus(), 60);
+    }
+
+    // ---------- FEEDBACK UI ----------
+    function showFeedback(text, isSuccess) {
+      const fb = document.getElementById('feedback-overlay');
+      fb.textContent = text;
+      fb.classList.remove('hidden', 'bg-emerald-950/90', 'border-emerald-400', 'text-emerald-200', 'bg-rose-950/90', 'border-rose-400', 'text-rose-200');
+      if (isSuccess) {
+        fb.classList.add('bg-emerald-950/90', 'border-emerald-400', 'text-emerald-200');
+      } else {
+        fb.classList.add('bg-rose-950/90', 'border-rose-400', 'text-rose-200');
+      }
+    }
+
+    function hideFeedback() {
+      document.getElementById('feedback-overlay').classList.add('hidden');
+    }
+
+    // ---------- FIRING LOGIC ----------
+    function handleFire() {
+      if (isTransitioning || !currentQ) return;
+      const input = document.getElementById('answer-input');
+      const raw = input.value.trim();
+      if (raw === '' || isNaN(raw)) {
+        input.focus();
+        showFeedback('กรุณากรอกตัวเลขก่อนยิง!', false);
+        return;
+      }
+
+      const val = parseFloat(raw);
+      const correctVal = currentQ.askAxis === 'x' ? currentQ.target.x : currentQ.target.y;
+      const shootX = currentQ.askAxis === 'x' ? val : currentQ.target.x;
+      const shootY = currentQ.askAxis === 'y' ? val : currentQ.target.y;
+
+      playSound('fire');
+
+      const now = performance.now();
+      const tolerance = 0.01;
+
+      if (Math.abs(val - correctVal) <= tolerance) {
+        // HIT!
+        isTransitioning = true;
+        hits++;
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
+        const points = streak >= 3 ? 200 : 100;
+        score += points;
+        updateHUD();
+
+        laserEffect = {
+          tx: shootX, ty: shootY,
+          color: '#10b981',
+          startTime: now,
+          isHit: true
+        };
+        ripples.push({
+          x: toCanvasX(currentQ.target.x),
+          y: toCanvasY(currentQ.target.y),
+          startTime: now,
+          color: '#10b981'
+        });
+        floatingTexts.push({
+          x: toCanvasX(currentQ.target.x),
+          y: toCanvasY(currentQ.target.y) - 22,
+          text: `+${points}${streak >= 3 ? ' (COMBO!)' : ''}`,
+          color: streak >= 3 ? '#fbbf24' : '#34d399',
+          startTime: now
+        });
+
+        setTimeout(() => playSound('hit'), 80);
+        showFeedback(`🎯 เป้าแตก! (${currentQ.target.x}, ${currentQ.target.y})`, true);
+
+        setTimeout(() => {
+          qIndex++;
+          loadNextQuestion();
+        }, 1050);
+      } else {
+        // MISS!
+        streak = 0;
+        updateHUD();
+
+        laserEffect = {
+          tx: Math.max(0, Math.min(currentQ.xMax, shootX)),
+          ty: Math.max(0, Math.min(currentQ.yMax, shootY)),
+          color: '#f43f5e',
+          startTime: now,
+          isHit: false
+        };
+
+        const wrapper = document.getElementById('canvas-wrapper');
+        wrapper.classList.remove('shake');
+        void wrapper.offsetWidth;
+        wrapper.classList.add('shake');
+
+        setTimeout(() => playSound('miss'), 80);
+
+        let hint = '';
+        if (currentQ.askAxis === 'y') {
+          hint = val > correctVal ? '⬆️ สูงไป! ลองลดค่าลงอีกนิด' : '⬇️ ต่ำไป! ลองเพิ่มค่าอีกนิด';
+        } else {
+          hint = val > correctVal ? '➡️ ขวาไป! ลองลดค่า x ลง' : '⬅️ ซ้ายไป! ลองเพิ่มค่า x อีก';
+        }
+        showFeedback(hint, false);
+        input.select();
+        input.focus();
+      }
+    }
+
+    // Enter key support
+    document.getElementById('answer-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        handleFire();
+      }
+    });
+
+    // ---------- END GAME ----------
+    function endGame() {
+      clearInterval(timerInterval);
+      const titles = {
+        1: 'ด่าน 1: สไนเปอร์อ่านกราฟ',
+        2: 'ด่าน 2: ทำนายจุดนอกกรอบ',
+        3: 'ด่าน 3: ตั้งสมการยิงรัว (Boss)'
+      };
+      document.getElementById('result-stage-name').textContent = titles[currentStage];
+      document.getElementById('res-score').textContent = score;
+      document.getElementById('res-hits').textContent = hits;
+      document.getElementById('res-combo').textContent = maxStreak;
+      document.getElementById('result-emoji').textContent = score >= 600 ? '🏆' : score >= 300 ? '🎯' : '💪';
+      showScreen('result-screen');
+    }
+
+    // ---------- RENDER LOOP ----------
+    function render(now) {
+      ctx.clearRect(0, 0, canvasW, canvasH);
+
+      if (currentQ) {
+        const plotW = canvasW - pad.left - pad.right;
+        const plotH = canvasH - pad.top - pad.bottom;
+
+        // 1. Grid background
+        ctx.fillStyle = 'rgba(6, 13, 26, 0.55)';
+        ctx.fillRect(pad.left, pad.top, plotW, plotH);
+
+        // 2. Vertical Grid Lines & X Labels
+        ctx.lineWidth = 1;
+        ctx.font = '600 12px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let x = 0; x <= currentQ.xMax; x += currentQ.xStep) {
+          const cx = toCanvasX(x);
+          ctx.strokeStyle = x === 0 ? 'rgba(34, 211, 238, 0.85)' : 'rgba(34, 211, 238, 0.14)';
+          ctx.beginPath();
+          ctx.moveTo(cx, pad.top);
+          ctx.lineTo(cx, pad.top + plotH);
+          ctx.stroke();
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(x, cx, pad.top + plotH + 8);
+        }
+
+        // 3. Horizontal Grid Lines & Y Labels
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let y = 0; y <= currentQ.yMax; y += currentQ.yStep) {
+          const cy = toCanvasY(y);
+          ctx.strokeStyle = y === 0 ? 'rgba(34, 211, 238, 0.85)' : 'rgba(34, 211, 238, 0.14)';
+          ctx.beginPath();
+          ctx.moveTo(pad.left, cy);
+          ctx.lineTo(pad.left + plotW, cy);
+          ctx.stroke();
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(y, pad.left - 10, cy);
+        }
+
+        // 4. Axis Names
+        ctx.fillStyle = '#22d3ee';
+        ctx.font = '600 13px "Kanit", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(currentQ.xLabel, pad.left + plotW / 2, canvasH - 6);
+
+        ctx.save();
+        ctx.translate(16, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(currentQ.yLabel, 0, 0);
+        ctx.restore();
+
+        // 5. Given Linear Graph Line (Stage 1 & 2)
+        if (currentQ.lineStart && currentQ.lineEnd) {
+          const x1 = toCanvasX(currentQ.lineStart.x);
+          const y1 = toCanvasY(currentQ.lineStart.y);
+          const x2 = toCanvasX(currentQ.lineEnd.x);
+          const y2 = toCanvasY(currentQ.lineEnd.y);
+
+          ctx.save();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3.5;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.restore();
+
+          // Guide dashed extension for Stage 2
+          if (currentStage === 2) {
+            ctx.save();
+            ctx.setLineDash([6, 6]);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(toCanvasX(currentQ.target.x), toCanvasY(currentQ.target.y));
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 6. Helper dashed line for known coordinate
+        const tx = toCanvasX(currentQ.target.x);
+        const ty = toCanvasY(currentQ.target.y);
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (currentQ.askAxis === 'y') {
+          ctx.moveTo(tx, pad.top + plotH);
+          ctx.lineTo(tx, ty);
+        } else {
+          ctx.moveTo(pad.left, ty);
+          ctx.lineTo(tx, ty);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 7. Target Crosshair (Pulsing)
+        const pulse = 1 + Math.sin(now * 0.006) * 0.14;
+        ctx.save();
+        ctx.translate(tx, ty);
+
+        // Outer glowing ring
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#f43f5e';
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, 14 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner dot
+        ctx.fillStyle = '#fda4af';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crosshair ticks
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2;
+        const rIn = 8, rOut = 20 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(-rOut, 0); ctx.lineTo(-rIn, 0);
+        ctx.moveTo(rIn, 0); ctx.lineTo(rOut, 0);
+        ctx.moveTo(0, -rOut); ctx.lineTo(0, -rIn);
+        ctx.moveTo(0, rIn); ctx.lineTo(0, rOut);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // 8. Laser Crosshair Effect (on Fire)
+        if (laserEffect) {
+          const lx = toCanvasX(laserEffect.tx);
+          const ly = toCanvasY(laserEffect.ty);
+          const age = now - laserEffect.startTime;
+          const progress = Math.min(1, age / 220);
+
+          ctx.save();
+          ctx.strokeStyle = laserEffect.color;
+          ctx.lineWidth = 3;
+          ctx.shadowColor = laserEffect.color;
+          ctx.shadowBlur = 16;
+
+          // Laser from X axis upward
+          ctx.beginPath();
+          ctx.moveTo(lx, pad.top + plotH);
+          ctx.lineTo(lx, pad.top + plotH + (ly - (pad.top + plotH)) * progress);
+          ctx.stroke();
+
+          // Laser from Y axis rightward
+          ctx.beginPath();
+          ctx.moveTo(pad.left, ly);
+          ctx.lineTo(pad.left + (lx - pad.left) * progress, ly);
+          ctx.stroke();
+
+          // Impact dot
+          if (progress >= 0.9) {
+            ctx.fillStyle = laserEffect.color;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 9. Ripples on Hit
+        ripples = ripples.filter(r => now - r.startTime < 750);
+        ripples.forEach(r => {
+          const t = (now - r.startTime) / 750;
+          ctx.save();
+          ctx.strokeStyle = r.color;
+          ctx.globalAlpha = 1 - t;
+          ctx.lineWidth = 3 * (1 - t);
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, 12 + t * 55, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 10. Floating Score Texts
+        floatingTexts = floatingTexts.filter(ft => now - ft.startTime < 1000);
+        floatingTexts.forEach(ft => {
+          const t = (now - ft.startTime) / 1000;
+          ctx.save();
+          ctx.globalAlpha = 1 - t;
+          ctx.font = 'bold 20px "Chakra Petch", "Kanit", sans-serif';
+          ctx.fillStyle = ft.color;
+          ctx.textAlign = 'center';
+          ctx.shadowColor = 'rgba(0,0,0,0.8)';
+          ctx.shadowBlur = 6;
+          ctx.fillText(ft.text, ft.x, ft.y - t * 38);
+          ctx.restore();
+        });
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    // Boot animation loop
+    window.onload = () => {
+      resizeCanvas();
+      requestAnimationFrame(render);
+    };
+  </script>
+</body>
+</html>
